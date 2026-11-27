@@ -1,0 +1,3 @@
+# Dependencias del laboratorio Python del MVP Kenworth.
+# Todas funcionan offline; ninguna requiere conexion de red en tiempo de ejecucion.
+matplotlib>=3.8

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "kenworth/evento",
+  "title": "Evento normalizado (sintético)",
+  "description": "Mismos campos en CSV y JSONL. fecha_hora es hora local de Colombia sin sufijo UTC.",
+  "type": "object",
+  "required": ["evento_id", "fecha_hora", "zona_horaria", "tipo", "origen_ip", "destino_ip", "puerto_destino", "accion", "regla_id", "usuario_prueba", "resultado", "bytes"],
+  "additionalProperties": false,
+  "properties": {
+    "evento_id": { "type": "string", "pattern": "^E[0-9]{4}$", "description": "Único en el conjunto." },
+    "fecha_hora": { "type": "string", "description": "ISO local, p. ej. 2026-11-20T02:00:00. No reinterpretar como UTC." },
+    "zona_horaria": { "type": "string", "const": "America/Bogota" },
+    "tipo": { "type": "string" },
+    "origen_ip": { "type": "string", "description": "IP sintética del laboratorio." },
+    "destino_ip": { "type": "string", "description": "IP sintética del laboratorio." },
+    "puerto_destino": { "type": "integer", "minimum": 0, "maximum": 65535 },
+    "accion": { "type": "string" },
+    "regla_id": { "type": "string" },
+    "usuario_prueba": { "type": "string" },
+    "resultado": { "type": "string" },
+    "bytes": { "type": "integer", "minimum": 0 }
+  }
+}

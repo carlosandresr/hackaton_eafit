@@ -1,0 +1,68 @@
+# PLANTILLA — NO EJECUTABLE. No hay servidor ni implementación.
+# Describe el endpoint futuro de eventos. Los esquemas viven en ../contracts/.
+openapi: 3.0.3
+info:
+  title: Kenworth MVP Lab — Eventos (PLANTILLA INACTIVA)
+  version: 0.0.0-plantilla
+  description: >
+    Datos 100 % sintéticos. Una alerta es una señal para revisión humana,
+    no un incidente confirmado. El puntaje es didáctico, no CVSS.
+paths:
+  /fuentes:
+    get:
+      summary: Lista las fuentes de datos disponibles (alimenta la lista desplegable)
+      responses:
+        "200":
+          description: Catálogo de fuentes (mismo conjunto de eventos en distintas codificaciones)
+          content:
+            application/json:
+              schema: { $ref: "../contracts/fuente-datos.schema.json" }
+  /eventos:
+    get:
+      summary: Devuelve los eventos de UNA fuente elegida
+      parameters:
+        - name: fuente_id
+          in: query
+          required: true
+          schema: { type: string, enum: [eventos-csv, eventos-jsonl] }
+      responses:
+        "200":
+          description: Eventos normalizados
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "../contracts/evento.schema.json" }
+        "400": { description: fuente_id inválido }
+        "404": { description: fuente no encontrada }
+  /alertas:
+    post:
+      summary: Evalúa los eventos de una fuente con parámetros didácticos
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [fuente_id]
+              properties:
+                fuente_id: { type: string }
+                parametros: { type: object, description: "Umbrales; ver parametros_alertas.json" }
+      responses:
+        "200":
+          description: Alertas (señales) con su evidencia
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "../contracts/alerta.schema.json" }
+  /alertas/{alerta_id}/evidencia:
+    get:
+      summary: Evidencia rastreable de una alerta
+      parameters:
+        - { name: alerta_id, in: path, required: true, schema: { type: string } }
+      responses:
+        "200":
+          description: Evidencia
+          content:
+            application/json:
+              schema: { $ref: "../contracts/evidencia.schema.json" }

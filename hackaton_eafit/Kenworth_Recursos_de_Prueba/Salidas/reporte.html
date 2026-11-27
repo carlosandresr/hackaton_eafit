@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Reporte MVP Kenworth — Analisis de seguridad (sintetico)</title>
+<style>
+body{font-family:sans-serif;margin:24px;color:#222;}
+h1,h2{color:#1a3a5c;}
+table{border-collapse:collapse;width:100%;margin-top:12px;}
+th,td{border:1px solid #ccc;padding:6px 8px;font-size:12px;text-align:left;vertical-align:top;}
+th{background:#eef3f7;}
+.alert-badge{display:inline-block;padding:2px 6px;border-radius:8px;font-size:11px;color:#fff;}
+.badge-fuera{background:#e4572e;}.badge-volumen{background:#2e86ab;}.badge-inconsistencia{background:#7c3f58;}.badge-fallos{background:#c0392b;}
+.warn{background:#fdf3e3;border:1px solid #e3c28a;padding:12px;border-radius:6px;margin:16px 0;}
+.ok{background:#e7f4ea;border:1px solid #b7dfc6;padding:12px;border-radius:6px;margin:16px 0;}
+.grafico{margin:20px 0;border:1px solid #ddd;}
+.small{font-size:11px;color:#555;}
+</style>
+</head>
+<body>
+
+<h1>Reporte de analisis — MVP Ciberseguridad Kenworth</h1>
+
+<div class="warn">
+<strong>AVISO DE DATOS SINTETICOS:</strong> Todos los eventos, alertas, direcciones IP, usuarios, politicas y configuraciones de este reporte son sinteticos.
+No representan la infraestructura, registros, politicas ni vulnerabilidades reales de Kenworth. Las alertas son senales de monitoreo, no incidentes confirmados.
+La puntuacion utilizada es didactica y <strong>no es CVSS</strong>. La cantidad de alertas no equivale a incidentes.
+</div>
+
+<h2>1. Resumen ejecutivo</h2>
+<ul>
+<li><strong>Eventos analizados:</strong> 324</li>
+<li><strong>Alertas generadas:</strong> 6</li>
+<li><strong>Fuente:</strong> archivo de eventos del laboratorio (CSV/JSONL, formatos alternativos del mismo conjunto).</li>
+<li><strong>Nota:</strong> Datos de prueba. La cantidad de alertas no equivale a incidentes.</li>
+</ul>
+<p class="small">Distribucion por tipo de alerta:</p>
+<ul><li>Fuera de horario: 3</li><li>Volumen para revision: 1</li><li>Inconsistencia de registro: 1</li><li>Fallos repetidos: 1</li></ul>
+
+<h2>2. Graficas (Sprint 2 — sin conexion de red)</h2>
+<div class="grafico">
+<img src="grafico_alertas_por_tipo.png" alt="Alertas por tipo" style="max-width:100%;height:auto;">
+<p class="small">Figura 1: Cantidad de alertas por tipo (score didactico, no son incidentes).</p>
+</div>
+<div class="grafico">
+<img src="grafico_alertas_por_hora.png" alt="Alertas por hora" style="max-width:100%;height:auto;">
+<p class="small">Figura 2: Cantidad de alertas por hora del dia (hora local Colombia).</p>
+</div>
+
+<h2>3. Alertas con evidencia (rastreables a evento_id)</h2>
+<p class="small">Cada alerta referencia su evento_id de origen y su disposicion. Ninguna confirma un incidente por si sola.</p>
+<table>
+<thead><tr><th>Alerta</th><th>Evento ID</th><th>Fecha/Hora</th><th>Tipo</th><th>Motivo</th><th>Disposicion</th></tr></thead>
+<tbody><tr><td>AL001</td><td>E0321</td><td>2026-11-20T02:00:00</td><td>Fuera de horario</td><td>Acceso exitoso fuera de horario de prueba; revisar cambios autorizados</td><td>Revisar contexto; no confirma incidente</td></tr><tr><td>AL002</td><td>E0322</td><td>2026-11-20T02:01:00</td><td>Fuera de horario</td><td>Acceso exitoso fuera de horario de prueba; revisar cambios autorizados</td><td>Revisar contexto; no confirma incidente</td></tr><tr><td>AL003</td><td>E0323</td><td>2026-11-20T02:02:00</td><td>Fuera de horario</td><td>Acceso exitoso fuera de horario de prueba; revisar cambios autorizados</td><td>Revisar contexto; no confirma incidente</td></tr><tr><td>AL004</td><td>E0324</td><td>2026-11-20T02:10:00</td><td>Volumen para revision</td><td>Volumen supera el umbral de prueba; no confirma extraccion de informacion</td><td>Revisar contexto; no confirma incidente</td></tr><tr><td>AL005</td><td>E0324</td><td>2026-11-20T02:10:00</td><td>Inconsistencia de registro</td><td>Destino, servicio o accion no coinciden con la descripcion simplificada de R01</td><td>Revisar contexto; no confirma incidente</td></tr><tr><td>AL006</td><td>E0305</td><td>2026-11-20T09:04:00</td><td>Fallos repetidos</td><td>5 fallos en ventana movil; origen, destino y usuario coincidentes</td><td>Revisar contexto; no confirma incidente</td></tr></tbody>
+</table>
+
+<h2>4. Plan de hardening — propuestas (NO aplicadas)</h2>
+<p class="small">Cada item es una propuesta de mejora con evidencia, razon de prioridad, rol, impacto, validacion y reversión. Ninguna se ha aplicado al entorno real.</p>
+<table>
+<thead><tr>
+<th>ID</th><th>Titulo</th><th>Evidencia</th><th>Razon de prioridad</th><th>Propuesto</th><th>Rol / Owner</th><th>Impacto operativo</th><th>Validacion</th><th>Rollback</th><th>Estado</th>
+</tr></thead>
+<tbody><tr><td><strong>H1</strong></td><td>Ajustar horario de acceso y revisar accesos exitosos fuera de ventana</td><td>3 alertas tipo &#x27;Fuera de horario&#x27; (acceso exitoso fuera de horario de prueba).</td><td>Mayor volumen de alertas (3 de 6); permite validar si son accesos legítimos fuera de prueba o requieren cambio de política.</td><td>Restringir accesos exitosos a ventana 07:00-19:00 hora local Colombia; revisar CH01 antes de bloquear.</td><td>Administrador de sistemas / Seguridad.</td><td>Bajo-Medio; posible rechazo de accesos legítimos si no se actualiza CH01.</td><td>Comparar alertas &#x27;Fuera de horario&#x27; antes y despues del ajuste; confirmar con lista de cambios autorizados.</td><td>Restaurar horario anterior y reagendar accesos fuera de ventana con cambio autorizado.</td><td style='font-style:italic;color:#777'>Propuesto, no aplicado</td></tr><tr><td><strong>H2</strong></td><td>Investigar eventos de volumen para revision (umbral 50 MB)</td><td>1 alerta tipo &#x27;Volumen para revision&#x27;: bytes &gt;= umbral de revision configurado.</td><td>Volumen elevado puede indicar transferencia no intencionada; requiere revision de destino y accion.</td><td>Revisar registro del evento vinculado, confirmar origen/destino y accion; descartar transferencia autorizada.</td><td>Analista de operaciones de seguridad.</td><td>Bajo; revision puntual de un evento.</td><td>Verificar que el evento de volumen tenga accion &#x27;allow&#x27; y destino esperado; documentar hallazgo.</td><td>No se aplica cambio de configuracion; solo archivo de evidencia del analisis.</td><td style='font-style:italic;color:#777'>Propuesto, no aplicado</td></tr><tr><td><strong>H3</strong></td><td>Corregir inconsistencia de registro R01</td><td>1 alerta tipo &#x27;Inconsistencia de registro&#x27;: regla R01 sin coincidencia en destino/servicio/accion esperados.</td><td>Dato de configuracion inconsistente puede ocultar eventos reales si se usa para correlacion.</td><td>Validar que R01 apunte a destino 10.60.10.10:puerto 443:accion allow; actualizar descripcion simplificada si el dispositivo cambió.</td><td>Equipo de red / Administrador de firewall.</td><td>Bajo; cambio de descripcion/documentacion, no de dispositivo real.</td><td>Reejecutar analizador y confirmar que la alerta R01 desaparece tras correccion del registro.</td><td>Volver a la descripcion original de R01 y reejecutar para comparar.</td><td style='font-style:italic;color:#777'>Propuesto, no aplicado</td></tr></tbody>
+</table>
+
+<h2>5. Limites explicitos</h2>
+<ul>
+<li>Datos sinteticos: no representan infraestructura real de Kenworth.</li>
+<li>Alertas son senales, no incidentes confirmados; se requiere revision humana.</li>
+<li>Puntuacion didactica, no CVSS.</li>
+<li>Cobertura de reglas limitada; no identifica todos los riesgos.</li>
+<li>Procesamiento offline; sin conexion a dispositivos, IPs reales ni sistemas externos.</li>
+<li>CSV y JSONL son formatos alternativos del mismo conjunto: nunca sumar sus filas.</li>
+<li>Timestamps en hora local Colombia, sin sufijo UTC.</li>
+</ul>
+
+<div class="ok">
+<strong>Estado del reporte:</strong> generado localmente, solo lectura, sin modificacion de archivos del frontend ni conexion de red.
+</div>
+
+</body>
+</html>

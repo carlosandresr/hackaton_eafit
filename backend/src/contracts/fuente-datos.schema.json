@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "kenworth/fuente-datos",
+  "title": "Catálogo de fuentes de eventos (alimenta la lista desplegable)",
+  "description": "Solo referencias por ruta. No copia ni incluye datos. Las dos fuentes son el MISMO conjunto de eventos: no se suman.",
+  "type": "object",
+  "required": ["conjunto_id", "fuentes"],
+  "properties": {
+    "conjunto_id": { "type": "string", "const": "eventos_normalizados" },
+    "fuentes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["fuente_id", "etiqueta", "formato", "ruta_relativa"],
+        "properties": {
+          "fuente_id": { "type": "string", "enum": ["eventos-csv", "eventos-jsonl"] },
+          "etiqueta": { "type": "string", "description": "Texto visible en la lista desplegable." },
+          "formato": { "type": "string", "enum": ["csv", "jsonl"] },
+          "ruta_relativa": { "type": "string", "description": "Relativa a la raíz del workspace; hoy: hackaton_eafit/Kenworth_Recursos_de_Prueba/02_Datos/ (luego data/synthetic/)." }
+        }
+      }
+    }
+  }
+}

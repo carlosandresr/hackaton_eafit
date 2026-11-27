@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "kenworth/evidencia",
+  "title": "Evidencia rastreable",
+  "description": "Qué respalda la alerta y qué queda sin saber. No inventar campos ni significados de política.",
+  "type": "object",
+  "required": ["evento_ids", "observado", "fuente_datos_id", "corroboraciones", "desconocido"],
+  "additionalProperties": false,
+  "properties": {
+    "evento_ids": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "observado": { "type": "string", "description": "Hechos presentes en los eventos." },
+    "fuente_datos_id": { "type": "string", "description": "fuente-datos usada (CSV o JSONL; nunca ambas sumadas)." },
+    "corroboraciones": {
+      "type": "array",
+      "description": "Segunda fuente que apoya o matiza la señal.",
+      "items": {
+        "type": "object",
+        "required": ["tipo_fuente", "referencia", "resultado"],
+        "properties": {
+          "tipo_fuente": { "type": "string", "enum": ["inventario_activos", "politica_firewall", "cambio_autorizado", "configuracion_servidor", "parametros_alertas"] },
+          "referencia": { "type": "string", "description": "ID en la fuente, p. ej. CH01, A05, R03." },
+          "resultado": { "type": "string", "description": "Cómo cambia la lectura de la señal." }
+        }
+      }
+    },
+    "desconocido": { "type": "string", "description": "Qué no se puede afirmar con estos datos." }
+  }
+}

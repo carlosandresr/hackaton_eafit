@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "kenworth/alerta",
+  "title": "Alerta (señal para revisión humana)",
+  "description": "Una alerta NO es un incidente confirmado. Dos señales sobre un mismo evento no son dos incidentes.",
+  "type": "object",
+  "required": ["alerta_id", "evento_ids", "fecha_hora", "tipo", "motivo", "disposicion", "confirmado_como_incidente", "evidencia"],
+  "additionalProperties": false,
+  "properties": {
+    "alerta_id": { "type": "string", "pattern": "^AL[0-9]{3}$" },
+    "evento_ids": { "type": "array", "minItems": 1, "items": { "type": "string" }, "description": "IDs de evento que respaldan la señal." },
+    "fecha_hora": { "type": "string" },
+    "tipo": { "type": "string", "description": "p. ej. Fuera de horario, Volumen, Fallos repetidos, Bloqueos repetidos, Inconsistencia R01." },
+    "motivo": { "type": "string" },
+    "disposicion": { "type": "string", "description": "Cautelosa, p. ej. «Revisar contexto; no confirma incidente»." },
+    "confirmado_como_incidente": { "type": "boolean", "const": false },
+    "prioridad_didactica": {
+      "type": "object",
+      "description": "Impacto × exposición. No es CVSS.",
+      "required": ["impacto", "exposicion", "banda"],
+      "properties": {
+        "impacto": { "type": "number" },
+        "exposicion": { "type": "number" },
+        "banda": { "type": "string" }
+      }
+    },
+    "evidencia": { "$ref": "evidencia.schema.json" }
+  }
+}
