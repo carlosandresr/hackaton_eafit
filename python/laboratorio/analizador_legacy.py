@@ -1,8 +1,12 @@
-"""Laboratorio offline: solo lee archivos locales y genera salidas de prueba."""
+"""Analizador previo preservado; usa las rutas canónicas del laboratorio."""
 from pathlib import Path
 from datetime import datetime,timedelta
 from collections import defaultdict,deque
 import csv,json
+
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
+DEFAULT_ROOT = REPOSITORY_ROOT / 'data' / 'synthetic' / 'kenworth'
+OUTPUT_DIR = REPOSITORY_ROOT / 'outputs' / 'kenworth'
 
 def detectar(events,cfg):
     out=[];windows=defaultdict(deque);triggered={}
@@ -23,9 +27,10 @@ def detectar(events,cfg):
     return out
 
 def run(root):
-    with (root/'02_Datos/eventos_normalizados.csv').open(encoding='utf-8-sig',newline='') as f:events=list(csv.DictReader(f))
-    cfg=json.loads((root/'03_Configuraciones/parametros_alertas.json').read_text(encoding='utf-8'))
-    alerts=detectar(events,cfg);dest=root/'Salidas';dest.mkdir(exist_ok=True)
+    root = Path(root)
+    with (root/'events/eventos_normalizados.csv').open(encoding='utf-8-sig',newline='') as f:events=list(csv.DictReader(f))
+    cfg=json.loads((root/'configurations/parametros_alertas.json').read_text(encoding='utf-8'))
+    alerts=detectar(events,cfg);dest=OUTPUT_DIR;dest.mkdir(parents=True,exist_ok=True)
     fields=['alerta_id','evento_id','fecha_hora','tipo','motivo','disposicion']
     with (dest/'alertas.csv').open('w',encoding='utf-8-sig',newline='') as f:
         w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows(alerts)
@@ -35,4 +40,4 @@ def run(root):
     (dest/'resumen.json').write_text(json.dumps(summary,ensure_ascii=False,indent=2),encoding='utf-8')
     print(json.dumps(summary,ensure_ascii=False,indent=2));return summary
 
-if __name__=='__main__':run(Path(__file__).resolve().parents[1])
+if __name__=='__main__':run(DEFAULT_ROOT)

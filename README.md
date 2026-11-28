@@ -1,48 +1,50 @@
 # MVP Ciberseguridad Kenworth
 
-Tablero local y offline para evaluar señales y propuestas de hardening con datos sintéticos.
+Tablero local de evaluación con datos sintéticos. La aplicación activa usa React y Vite; no es un producto de producción y no representa la infraestructura real de Kenworth.
 
 ## Inicio rápido
 
-1. Abra `MVP_Kenworth.html` en un navegador moderno.
-2. En la pestaña **Alertas**, elija el CSV o JSONL indicado abajo (solo un archivo por carga).
-3. Revise **Frecuencia**, **Plan de hardening**, **Pruebas** y **Límites**.
+Desde la raíz, en PowerShell:
 
-## Ubicación de los archivos CSV
-
-Los datos exportables para hojas de cálculo y carga manual están en:
-
-```text
-hackaton_eafit/Kenworth_Recursos_de_Prueba/02_Datos/
+```powershell
+Set-Location .\frontend
+npm install
+npm run dev
 ```
 
-- `eventos_normalizados.csv`: conjunto de eventos en formato CSV.
-- `eventos_normalizados.jsonl`: el mismo conjunto de eventos en formato JSON Lines.
-- `inventario_activos.csv`: inventario sintético de activos.
-- `hallazgos_iniciales.csv`: hallazgos iniciales del laboratorio.
-- `cambios_autorizados.csv`: cambios autorizados usados como contexto.
+Abre la dirección local indicada por Vite. Para verificar el frontend:
 
-La configuración sintética adicional está en:
-
-```text
-hackaton_eafit/Kenworth_Recursos_de_Prueba/03_Configuraciones/
+```powershell
+npm test
+npm run build
 ```
 
-Los CSV de validación están en:
+El frontend activo es `frontend/index.html`. La API local ya está implementada; iníciala desde `backend/` en otra terminal:
 
-```text
-hackaton_eafit/Kenworth_Recursos_de_Prueba/07_Validacion/
+```powershell
+Set-Location ..\backend
+npm start
 ```
 
-El CSV y el JSONL contienen el mismo conjunto de eventos. Cargue solo uno a la vez; no los combine ni sume sus registros.
+## Datos actuales
 
-## Exportación manual
+La fuente canónica está en:
 
-Desde el explorador de archivos:
+```text
+data/synthetic/kenworth/
+```
 
-1. Entre a `hackaton_eafit/Kenworth_Recursos_de_Prueba/02_Datos/`.
-2. Copie el CSV requerido fuera del proyecto si necesita conservar una versión de trabajo.
-3. Abra el CSV en una hoja de cálculo o selecciónelo en el MVP.
-4. Mantenga una copia de los datos originales sin editar para conservar trazabilidad.
+Los archivos de eventos están en `events/`:
 
-Todos los datos son sintéticos y no representan la infraestructura real de Kenworth.
+- `eventos_normalizados.csv`
+- `eventos_normalizados.jsonl`
+
+El inventario, hallazgos y cambios autorizados están en `reference-data/`; las configuraciones en `configurations/` y las referencias de validación en `validation/`. Las guías y plantillas están en `docs/lab/`.
+
+CSV y JSONL contienen el mismo conjunto de eventos. Selecciona solo uno; nunca combines ni sumes sus filas.
+
+## Organización y alcance
+
+El catálogo local ofrece `eventos-csv` y `eventos-jsonl`; el servidor solo sirve la opción seleccionada desde la allowlist y escucha en `127.0.0.1:3001`. Las salidas de herramientas Python se escriben en `outputs/kenworth/`. La vista de reporte de frontend mantiene sus artefactos estáticos en `frontend/public/graficos/`.
+
+Todo el procesamiento y los datos del MVP son locales. Los resultados son didácticos y requieren revisión humana. No existe un `MVP_Kenworth.html` en este checkout ni se crea una página legacy ficticia.

@@ -1,9 +1,9 @@
 # infrastructure/
-**Responsabilidad futura:** adaptadores que leen del disco local y entregan objetos conformes a `contracts/`.
 
-Adaptadores previstos (sin implementar):
-- Lector CSV y lector JSONL de eventos (alternativas del mismo conjunto).
-- Catálogo de fuentes: apunta por ruta a los archivos existentes; **no copia datos**.
-- Lectores de `inventario_activos.csv`, `cambios_autorizados.csv`, `politicas_firewall_prueba.csv` y `parametros_alertas.json`.
+La allowlist y lectura de Sprint 2 están implementadas en `../api/server.js` usando `node:fs/promises`.
 
-Reglas: solo lectura, solo archivos locales de `Kenworth_Recursos_de_Prueba/`, sin red, sin credenciales reales, sin duplicar datos.
+- Los IDs `eventos-csv` y `eventos-jsonl` resuelven exclusivamente a `eventos_normalizados.csv` y `eventos_normalizados.jsonl`.
+- El backend devuelve el texto UTF-8 original; la normalización continúa en `frontend/src/services/data-adapter.js`.
+- La ruta canónica es `data/synthetic/kenworth/events/`; el valor predeterminado del API resuelve allí desde `backend/src/api/server.js`.
+
+No se copian archivos al backend ni se exponen rutas físicas. Ninguna ruta del cliente se utiliza para leer disco. Lectores de inventario, políticas, cambios y reglas de alertas quedan fuera del API.

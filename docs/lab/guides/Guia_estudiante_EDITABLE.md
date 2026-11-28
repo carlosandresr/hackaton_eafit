@@ -38,20 +38,20 @@ Los cambios se documentan como propuestas. El laboratorio no aplica configuracio
 
 # Ejecutar el laboratorio local
 
-Con Python 3.10 o superior, desde la carpeta del paquete ejecuten: python 06_Laboratorio/analizador.py. No requiere instalar paquetes. Si Python no está disponible, el mismo análisis puede hacerse filtrando CSV en una hoja de cálculo.
+Con Python 3.10 o superior, desde la raíz del repositorio ejecuten `python python/laboratorio/analizador.py`. No requiere instalar paquetes. Si Python no está disponible, el mismo análisis puede hacerse filtrando CSV en una hoja de cálculo.
 
-El analizador solo lee archivos del paquete y escribe Salidas/alertas.csv y Salidas/resumen.json. Detecta fallos repetidos con ventana móvil, volumen alto, accesos exitosos fuera de horario e inconsistencia simplificada de R01. No abre conexiones, escanea ni modifica servicios.
+El analizador solo lee archivos de `data/synthetic/kenworth/` y escribe `outputs/kenworth/alertas.csv` y `outputs/kenworth/resumen.json`. Detecta fallos repetidos con ventana móvil, volumen alto, accesos exitosos fuera de horario e inconsistencia simplificada de R01. No abre conexiones, escanea ni modifica servicios.
 
-Los umbrales pueden cambiarse en 03_Configuraciones/parametros_alertas.json. El analizador no es un SIEM ni interpreta sintaxis Palo Alto. No evalúa automáticamente todos los hallazgos: el contraste humano es parte del ejercicio.
+Los umbrales pueden cambiarse en `data/synthetic/kenworth/configurations/parametros_alertas.json`. El analizador no es un SIEM ni interpreta sintaxis Palo Alto. No evalúa automáticamente todos los hallazgos: el contraste humano es parte del ejercicio.
 
 El archivo de alertas es una referencia inicial; el equipo debe enriquecerlo con evidencia y disposición: revisar, cerrar con justificación o escalar. No contabilicen cada alerta como un incidente diferente sin correlacionar.
 
 # Validación y presentación
 
-Prueben el umbral exacto de cinco fallos, un caso de cuatro fallos, una ventana mayor a diez minutos y la actividad autorizada de respaldo. Los casos controlados y resultados de referencia están en 07_Validacion; los profesores tienen orientaciones separadas.
+Prueben el umbral exacto de cinco fallos, un caso de cuatro fallos, una ventana mayor a diez minutos y la actividad autorizada de respaldo. Los casos controlados y resultados de referencia están en `data/synthetic/kenworth/validation/`; las orientaciones para facilitadores se distribuyen por separado.
 
 Pidan a otro equipo que use el MVP e identifique la evidencia detrás de una alerta. Registren resultado esperado, observado y mejora. No basta con afirmar que el tablero abre.
 
 En la presentación expliquen usuario y problema, muestren un caso del MVP, argumenten prioridades y aclaren limitaciones. Distingan lo observado en los archivos de lo que tendrían que confirmar con la empresa.
 
-Empiecen por LEEME.md y utilicen las plantillas editables. Los ejemplos y las respuestas de referencia sirven para aprender y contrastar; no sustituyen la construcción ni las decisiones del equipo.
+Empiecen por `data/synthetic/kenworth/README.md` y utilicen las plantillas editables de `docs/lab/templates/`. Los ejemplos y las respuestas de referencia sirven para aprender y contrastar; no sustituyen la construcción ni las decisiones del equipo.

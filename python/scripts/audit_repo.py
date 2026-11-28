@@ -1,18 +1,5 @@
 #!/usr/bin/env python3
-"""Comprobacion local de solo lectura del repositorio Kenworth MVP.
-
-Copia revisada de SKILL/scripts/audit_repo.py adaptada al diseno actual del
-repositorio: los datos del laboratorio viven bajo
-hackaton_eafit/Kenworth_Recursos_de_Prueba/ y este script vive en python/scripts/.
-
-Valida estructura, conteos, IDs unicos y paridad CSV/JSONL. No modifica
-archivos ni realiza conexiones de red. No sustituye probar el HTML en el
-navegador ni una revision humana.
-
-Uso desde python/:
-    python scripts/audit_repo.py
-    python scripts/audit_repo.py <raiz-del-repositorio>
-"""
+"""Comprobación de estructura y paridad de datos del MVP Kenworth."""
 from __future__ import annotations
 
 import csv
@@ -22,167 +9,154 @@ from pathlib import Path
 
 EXPECTED_EVENTS = 324
 EXPECTED_REFERENCE_ALERTS = 6
-LAB = "hackaton_eafit/Kenworth_Recursos_de_Prueba"
-
 REQUIRED = [
-    f"{LAB}/LEEME.md",
-    f"{LAB}/01_Contexto/Alcance_y_supuestos.md",
-    f"{LAB}/02_Datos/eventos_normalizados.csv",
-    f"{LAB}/02_Datos/eventos_normalizados.jsonl",
-    f"{LAB}/02_Datos/inventario_activos.csv",
-    f"{LAB}/02_Datos/hallazgos_iniciales.csv",
-    f"{LAB}/02_Datos/cambios_autorizados.csv",
-    f"{LAB}/06_Laboratorio/analizador.py",
-    f"{LAB}/07_Validacion/Verificacion.md",
-    f"{LAB}/07_Validacion/Referencia_alertas.csv",
-    f"{LAB}/07_Validacion/Referencia_resumen.json",
+    "frontend/index.html",
+    "frontend/src/App.jsx",
+    "frontend/src/services/source-api.js",
+    "frontend/src/services/data-adapter.js",
+    "frontend/src/features/alerts/alert-engine.js",
+    "frontend/src/features/alerts/evidence-engine.js",
+    "backend/src/api/server.js",
+    "data/synthetic/kenworth/README.md",
+    "data/synthetic/kenworth/events/eventos_normalizados.csv",
+    "data/synthetic/kenworth/events/eventos_normalizados.jsonl",
+    "data/synthetic/kenworth/reference-data/inventario_activos.csv",
+    "data/synthetic/kenworth/reference-data/hallazgos_iniciales.csv",
+    "data/synthetic/kenworth/reference-data/cambios_autorizados.csv",
+    "data/synthetic/kenworth/configurations/parametros_alertas.json",
+    "data/synthetic/kenworth/validation/Referencia_alertas.csv",
+    "data/synthetic/kenworth/validation/Referencia_resumen.json",
+    "docs/lab/context/Alcance_y_supuestos.md",
+    "docs/lab/guides/Guia_estudiante_EDITABLE.md",
+    "docs/lab/templates/Canvas_MVP.md",
+    "docs/lab/data-dictionary.md",
+    "outputs/README.md",
+    "outputs/kenworth/alertas.csv",
+    "outputs/kenworth/grafico_alertas_por_hora.png",
+    "outputs/kenworth/grafico_alertas_por_tipo.png",
+    "outputs/kenworth/reporte.html",
+    "outputs/kenworth/reporte_legacy.html",
+    "outputs/kenworth/resumen.json",
+    "frontend/public/graficos/grafico_alertas_por_hora.png",
+    "frontend/public/graficos/grafico_alertas_por_tipo.png",
+    "frontend/public/graficos/reporte.html",
+    "python/laboratorio/analizador.py",
+    "python/laboratorio/graficos.py",
+    "python/laboratorio/reporte.py",
 ]
 
 
-def fail(message: str) -> None:
-    print(f"FAIL  {message}")
+def report(message: str, passed: bool) -> int:
+    print(f"{'PASS' if passed else 'FAIL'}  {message}")
+    return 0 if passed else 1
 
 
-def ok(message: str) -> None:
-    print(f"PASS  {message}")
-
-
-def warn(message: str) -> None:
-    print(f"WARN  {message}")
-
-
-def norm_record(record: dict) -> dict[str, str]:
-    return {str(k): str(v).strip() for k, v in record.items()}
+def normalized(record: dict) -> dict[str, str]:
+    return {str(key): str(value).strip() for key, value in record.items()}
 
 
 def main() -> int:
-    default_root = Path(__file__).resolve().parents[2]  # repositorio raiz
+    default_root = Path(__file__).resolve().parents[2]
     root = Path(sys.argv[1] if len(sys.argv) > 1 else default_root).expanduser().resolve()
-    errors = 0
     if not root.is_dir():
-        fail(f"Repository root is not a directory: {root}")
+        print(f"FAIL  Repository root is not a directory: {root}")
         return 2
     print(f"Read-only audit root: {root}")
+    errors = 0
 
-    for rel in REQUIRED:
-        if (root / rel).is_file():
-            ok(f"Found {rel}")
-        else:
-            fail(f"Missing required file: {rel}")
-            errors += 1
+    for relative in REQUIRED:
+        errors += report(f"Found {relative}", (root / relative).is_file())
 
-    csv_path = root / f"{LAB}/02_Datos/eventos_normalizados.csv"
-    jsonl_path = root / f"{LAB}/02_Datos/eventos_normalizados.jsonl"
-    ref_alerts_path = root / f"{LAB}/07_Validacion/Referencia_alertas.csv"
-    ref_summary_path = root / f"{LAB}/07_Validacion/Referencia_resumen.json"
-
+    event_root = root / "data" / "synthetic" / "kenworth" / "events"
+    validation_root = root / "data" / "synthetic" / "kenworth" / "validation"
+    csv_path = event_root / "eventos_normalizados.csv"
+    jsonl_path = event_root / "eventos_normalizados.jsonl"
+    alerts_path = validation_root / "Referencia_alertas.csv"
+    summary_path = validation_root / "Referencia_resumen.json"
     csv_rows: list[dict[str, str]] = []
+
     if csv_path.is_file():
         try:
-            with csv_path.open("r", encoding="utf-8-sig", newline="") as stream:
+            with csv_path.open(encoding="utf-8-sig", newline="") as stream:
                 reader = csv.DictReader(stream)
                 headers = reader.fieldnames or []
-                csv_rows = [norm_record(row) for row in reader]
-            if not {"evento_id", "fecha_hora", "origen_ip", "destino_ip"}.issubset(headers):
-                fail(f"Event CSV is missing expected columns; found {headers}")
-                errors += 1
-            else:
-                ok(f"CSV has expected core columns and {len(csv_rows)} rows")
+                csv_rows = [normalized(row) for row in reader]
+            errors += report(
+                f"CSV has required columns and {EXPECTED_EVENTS} events",
+                {"evento_id", "fecha_hora", "origen_ip", "destino_ip"}.issubset(headers)
+                and len(csv_rows) == EXPECTED_EVENTS,
+            )
             ids = [row.get("evento_id", "") for row in csv_rows]
-            if len(set(ids)) == len(ids) and all(ids):
-                ok("CSV event IDs are present and unique")
-            else:
-                fail("CSV event IDs are missing or duplicated")
-                errors += 1
-            if len(csv_rows) != EXPECTED_EVENTS:
-                fail(f"Expected {EXPECTED_EVENTS} CSV events; found {len(csv_rows)}")
-                errors += 1
+            errors += report(
+                "CSV event IDs are present and unique",
+                bool(ids) and all(ids) and len(ids) == len(set(ids)),
+            )
         except Exception as exc:
-            fail(f"Could not parse event CSV: {exc}")
+            print(f"FAIL  Could not parse event CSV: {exc}")
             errors += 1
 
     if jsonl_path.is_file() and csv_rows:
         try:
             jsonl_rows = []
-            with jsonl_path.open("r", encoding="utf-8") as stream:
-                for line_no, line in enumerate(stream, start=1):
+            with jsonl_path.open(encoding="utf-8") as stream:
+                for line_number, line in enumerate(stream, start=1):
                     if line.strip():
-                        obj = json.loads(line)
-                        if not isinstance(obj, dict):
-                            raise ValueError(f"line {line_no} is not a JSON object")
-                        jsonl_rows.append(norm_record(obj))
-            if len(jsonl_rows) != len(csv_rows):
-                fail(f"CSV/JSONL row counts differ ({len(csv_rows)} vs {len(jsonl_rows)})")
-                errors += 1
-            elif sorted(csv_rows, key=lambda x: x.get("evento_id", "")) == sorted(jsonl_rows, key=lambda x: x.get("evento_id", "")):
-                ok("CSV and JSONL contain equivalent normalized records (alternate encodings, not additive data)")
-            else:
-                fail("CSV and JSONL records do not match after string normalization")
-                errors += 1
+                        value = json.loads(line)
+                        if not isinstance(value, dict):
+                            raise ValueError(f"line {line_number} is not a JSON object")
+                        jsonl_rows.append(normalized(value))
+            equivalent = (
+                len(jsonl_rows) == len(csv_rows)
+                and sorted(csv_rows, key=lambda row: row.get("evento_id", ""))
+                == sorted(jsonl_rows, key=lambda row: row.get("evento_id", ""))
+            )
+            errors += report(
+                "CSV and JSONL are equivalent alternate encodings",
+                equivalent,
+            )
         except Exception as exc:
-            fail(f"Could not parse/compare event JSONL: {exc}")
+            print(f"FAIL  Could not parse/compare event JSONL: {exc}")
             errors += 1
 
-    if ref_alerts_path.is_file():
+    if alerts_path.is_file() and csv_rows:
         try:
-            with ref_alerts_path.open("r", encoding="utf-8-sig", newline="") as stream:
-                reference_alerts = list(csv.DictReader(stream))
-            if len(reference_alerts) == EXPECTED_REFERENCE_ALERTS:
-                ok(f"Reference alert CSV has {len(reference_alerts)} rows")
-            else:
-                fail(f"Expected {EXPECTED_REFERENCE_ALERTS} reference alert rows; found {len(reference_alerts)}")
-                errors += 1
-            known_ids = {row.get("evento_id", "") for row in csv_rows}
-            orphaned = sorted({r.get("evento_id", "") for r in reference_alerts} - known_ids)
-            if orphaned:
-                fail(f"Reference alert event IDs missing from event CSV: {orphaned}")
-                errors += 1
-            else:
-                ok("Reference alerts point to event IDs present in the event CSV")
+            with alerts_path.open(encoding="utf-8-sig", newline="") as stream:
+                alerts = list(csv.DictReader(stream))
+            event_ids = {row.get("evento_id", "") for row in csv_rows}
+            orphan_ids = {row.get("evento_id", "") for row in alerts} - event_ids
+            errors += report(
+                f"Reference alerts contain {EXPECTED_REFERENCE_ALERTS} valid rows",
+                len(alerts) == EXPECTED_REFERENCE_ALERTS and not orphan_ids,
+            )
         except Exception as exc:
-            fail(f"Could not parse reference alerts: {exc}")
+            print(f"FAIL  Could not parse reference alerts: {exc}")
             errors += 1
 
-    if ref_summary_path.is_file():
+    if summary_path.is_file():
         try:
-            summary = json.loads(ref_summary_path.read_text(encoding="utf-8"))
-            if summary.get("eventos") == EXPECTED_EVENTS and summary.get("alertas") == EXPECTED_REFERENCE_ALERTS:
-                ok("Reference summary reports the expected event and alert counts")
-            else:
-                fail(f"Reference summary counts differ: eventos={summary.get('eventos')}, alertas={summary.get('alertas')}")
-                errors += 1
+            summary = json.loads(summary_path.read_text(encoding="utf-8"))
+            errors += report(
+                "Reference summary reports expected event and alert counts",
+                summary.get("eventos") == EXPECTED_EVENTS
+                and summary.get("alertas") == EXPECTED_REFERENCE_ALERTS,
+            )
         except Exception as exc:
-            fail(f"Could not parse reference summary JSON: {exc}")
+            print(f"FAIL  Could not parse reference summary JSON: {exc}")
             errors += 1
 
-    html_path = root / "MVP_Kenworth.html"
-    if html_path.is_file():
-        html = html_path.read_text(encoding="utf-8", errors="replace")
-        for label, needle in [("Alertas", 'data-t="a"'), ("Frecuencia", 'data-t="f"'), ("Plan de hardening", 'data-t="h"'), ("Pruebas", 'data-t="p"'), ("Límites", 'data-t="l"')]:
-            if needle in html:
-                ok(f"HTML contains the {label} section control")
-            else:
-                fail(f"HTML missing expected section control: {label}")
-                errors += 1
-        if 'FileReader' in html and 'eventos_normalizados.csv' in html:
-            ok("HTML includes a local file-loading path for the event CSV")
-        else:
-            fail("Could not find the expected local CSV loading path in HTML")
-            errors += 1
-        remote_refs = [token for token in ('src="http://', 'src="https://', 'href="http://', 'href="https://') if token in html]
-        if remote_refs:
-            warn("Static scan found external URL references; inspect them manually before claiming fully offline operation")
-        else:
-            ok("No literal external script/stylesheet href/src URL found in HTML (static check only)")
+    app_path = root / "frontend" / "src" / "App.jsx"
+    if app_path.is_file():
+        app = app_path.read_text(encoding="utf-8").casefold()
+        sections = ("alertas", "frecuencia", "hardening", "pruebas", "límites", "gráficos y reporte")
+        errors += report(
+            "Active React app retains all six views",
+            all(section in app for section in sections),
+        )
 
-    if (root / f"{LAB}/08_Facilitadores").exists():
-        ok("Facilitators folder exists")
-    else:
-        warn("No 08_Facilitadores folder found in this checkout; verify whether documentation refers to a separate distribution")
     if errors:
         print(f"\nAudit completed with {errors} failure(s). No files were changed.")
         return 1
-    print("\nAudit checks passed. This does not replace browser, usability, or human review. No files were changed.")
+    print("\nAudit checks passed. No files were changed.")
     return 0
 
 

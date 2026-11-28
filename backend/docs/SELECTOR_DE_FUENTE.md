@@ -1,26 +1,55 @@
-# Lista desplegable de fuentes (diseño)
+# Selector local de fuentes — contrato aprobado en Sprint 0
 
-## Requisito
-El usuario ve **una sola lista desplegable** con las dos fuentes y elige una; no busca ni arrastra archivos.
+## Experiencia
 
-| Etiqueta | `fuente_id` | Archivo (en `02_Datos/`, sin copia) |
+La pantalla activa de Alertas tendrá un selector con exactamente dos opciones. El evaluador elige una fuente y pulsa **Cargar**; CSV y JSONL nunca se cargan ni se suman juntos.
+
+| Etiqueta | `fuente_id` | Archivo |
 |---|---|---|
 | Eventos normalizados (CSV) | `eventos-csv` | `eventos_normalizados.csv` |
 | Eventos normalizados (JSONL) | `eventos-jsonl` | `eventos_normalizados.jsonl` |
 
-Son **el mismo conjunto de 324 eventos**: el usuario elige una codificación y nunca se suman. El catálogo (`contracts/fuente-datos.schema.json`) guarda solo rutas.
+Son dos codificaciones del mismo conjunto de 324 eventos. El catálogo puede ser fijo en el MVP, pero lo entrega el backend, no una lista duplicada en el frontend.
 
-## Estado actual del frontend
-`MVP_Kenworth.html` ya acepta `.csv` y `.jsonl` (un solo archivo por carga) mediante un botón y arrastrar; el adaptador `frontend/src/services/data-adapter.js` normaliza ambos al mismo contrato. Falta la lista desplegable que evite buscar el archivo.
+## Flujo API previsto
 
-## Límite técnico importante
-Una página abierta como `file://` **no puede leer archivos del disco por sí sola**: el navegador lo bloquea por seguridad. Cargar sin ningún gesto del usuario exige (a) incrustar los datos en el HTML (duplicación, descartado), o (b) un servidor local (sería un backend activo, descartado).
+1. El frontend solicita `GET /fuentes`.
+2. El backend devuelve `fuente_id`, etiqueta, formato y URL local de contenido. No devuelve rutas físicas.
+3. Al elegir una fuente, el frontend solicita `GET /fuentes/{fuente_id}/contenido`.
+4. El backend resuelve el ID contra una allowlist y devuelve el archivo correspondiente como texto UTF-8.
+5. El frontend pasa el texto y nombre de archivo al adaptador existente, que valida y normaliza los eventos.
 
-## Opciones que respetan «offline», «sin duplicar» y «sin backend»
-| Opción | Experiencia | Limitación |
-|---|---|---|
-| **A (recomendada)** Lista desplegable + permiso de carpeta una sola vez (`showDirectoryPicker`) | Se autoriza la carpeta del repositorio una vez; luego la lista carga cualquiera de las dos fuentes sin buscarlas | Solo navegadores Chromium; un clic de permiso por sesión |
-| **B (respaldo)** Lista desplegable que, al elegir, abre el selector ya filtrado a ese formato | Siempre funciona | Sigue siendo una selección manual |
+Un ID desconocido devuelve `404`. Si falla el API o la lectura, se muestra un error explícito y no se marca el dataset como cargado. La interfaz nunca acepta una ruta del filesystem enviada por el navegador.
+
+Ejemplo de la respuesta del catálogo:
+
+```json
+{
+  "conjunto_id": "eventos_normalizados",
+  "fuentes": [
+    {
+      "fuente_id": "eventos-csv",
+      "etiqueta": "Eventos normalizados (CSV)",
+      "formato": "csv",
+      "contenido_url": "/fuentes/eventos-csv/contenido"
+    },
+    {
+      "fuente_id": "eventos-jsonl",
+      "etiqueta": "Eventos normalizados (JSONL)",
+      "formato": "jsonl",
+      "contenido_url": "/fuentes/eventos-jsonl/contenido"
+    }
+  ]
+}
+```
+
+## Límites
+
+- El servidor será de loopback y no estará publicado.
+- No se añade base de datos ni se copian los archivos al backend.
+- La aplicación React requiere el API local para este flujo. No existe un HTML legacy en este checkout.
+- Los dos archivos continúan siendo alternativas; no se combinan.
 
 ## Estado
-**No implementado.** Tocaría `MVP_Kenworth.html` y `frontend/src/services/`, fuera de `backend/`. Según el flujo del proyecto requiere plan, prueba previa y aprobación explícita. Pruebas propuestas: elegir CSV → 324 eventos; elegir JSONL → los mismos 324 y las mismas 6 alertas; sin permiso → mensaje claro y respaldo B.
+
+API implementada. La allowlist lee los archivos canónicos en `data/synthetic/kenworth/events/`; la migración de Sprint 4 está completada.

@@ -4,13 +4,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const adapter = require('../src/services/data-adapter.js');
+const sourceApi = require('../src/services/source-api.js');
 global.KenworthEvidenceEngine = require('../src/features/alerts/evidence-engine.js');
 const alertEngine = require('../src/features/alerts/alert-engine.js');
 
-const dataRoot = path.join(__dirname, '..', '..', 'hackaton_eafit', 'Kenworth_Recursos_de_Prueba');
-const csvText = fs.readFileSync(path.join(dataRoot, '02_Datos', 'eventos_normalizados.csv'), 'utf8');
-const jsonlText = fs.readFileSync(path.join(dataRoot, '02_Datos', 'eventos_normalizados.jsonl'), 'utf8');
-const referenceText = fs.readFileSync(path.join(dataRoot, '07_Validacion', 'Referencia_alertas.csv'), 'utf8');
+const dataRoot = path.join(__dirname, '..', '..', 'data', 'synthetic', 'kenworth');
+const csvText = fs.readFileSync(path.join(dataRoot, 'events', 'eventos_normalizados.csv'), 'utf8');
+const jsonlText = fs.readFileSync(path.join(dataRoot, 'events', 'eventos_normalizados.jsonl'), 'utf8');
+const referenceText = fs.readFileSync(path.join(dataRoot, 'validation', 'Referencia_alertas.csv'), 'utf8');
 const context = {
   INV: [
     { nombre_prueba: 'ADMIN-LAB', ip_prueba: '10.60.0.20', criticidad: 'Alta', responsable_rol: 'Infraestructura' },
@@ -45,6 +46,77 @@ function makeFailedEvents(minutes) {
 }
 
 const parameters = { fallos: 5, vent: 10, h0: 7, h1: 19, vol: 50000000, deny: 5 };
+
+test('valida el contrato del catálogo y rechaza catálogos incompletos', function () {
+  const catalog = sourceApi.validateCatalog({
+    conjunto_id: 'eventos_normalizados',
+    fuentes: [{
+      fuente_id: 'eventos-csv',
+      etiqueta: 'Eventos normalizados (CSV)',
+      formato: 'csv',
+      contenido_url: '/fuentes/eventos-csv/contenido'
+    }]
+  });
+  assert.equal(catalog.fuentes.length, 1);
+  assert.throws(function () {
+    sourceApi.validateCatalog({ conjunto_id: 'otro', fuentes: [] });
+  }, /conjunto_id/);
+  assert.throws(function () {
+    sourceApi.validateCatalog({
+      conjunto_id: 'eventos_normalizados',
+      fuentes: [{ fuente_id: 'eventos-csv', etiqueta: 'CSV', formato: 'txt', contenido_url: '/contenido' }]
+    });
+  }, /formato/);
+  assert.throws(function () {
+    sourceApi.validateCatalog({
+      conjunto_id: 'eventos_normalizados',
+      fuentes: [{ fuente_id: 'eventos-csv', etiqueta: 'CSV', formato: 'csv', contenido_url: '//example.invalid/contenido' }]
+    });
+  }, /URL de contenido no válida/);
+});
+
+test('fetchCatalog usa la ruta relativa y fetchSourceContent carga una sola fuente', async function () {
+  const calls = [];
+  const source = {
+    fuente_id: 'eventos-jsonl',
+    etiqueta: 'Eventos normalizados (JSONL)',
+    formato: 'jsonl',
+    contenido_url: '/fuentes/eventos-jsonl/contenido'
+  };
+  const mockFetch = async function (url) {
+    calls.push(url);
+    if (url === '/fuentes') {
+      return { ok: true, status: 200, json: async function () {
+        return { conjunto_id: 'eventos_normalizados', fuentes: [source] };
+      } };
+    }
+    if (url === source.contenido_url) {
+      return { ok: true, status: 200, text: async function () { return '{"evento_id":"E1"}\n'; } };
+    }
+    throw new Error('URL inesperada');
+  };
+
+  const catalog = await sourceApi.fetchCatalog(mockFetch);
+  const content = await sourceApi.fetchSourceContent(catalog.fuentes[0], mockFetch);
+  assert.deepEqual(calls, ['/fuentes', '/fuentes/eventos-jsonl/contenido']);
+  assert.equal(content, '{"evento_id":"E1"}\n');
+});
+
+test('reporta errores HTTP de catálogo y lectura', async function () {
+  await assert.rejects(
+    sourceApi.fetchCatalog(async function () { return { ok: false, status: 503 }; }),
+    /catálogo.*503/i
+  );
+  await assert.rejects(
+    sourceApi.fetchSourceContent({
+      fuente_id: 'eventos-csv',
+      etiqueta: 'CSV',
+      formato: 'csv',
+      contenido_url: '/fuentes/eventos-csv/contenido'
+    }, async function () { return { ok: false, status: 500 }; }),
+    /contenido.*500/i
+  );
+});
 
 test('CSV y JSONL normalizan el mismo conjunto de 324 eventos', function () {
   const csvEvents = adapter.parseFile('eventos_normalizados.csv', csvText);

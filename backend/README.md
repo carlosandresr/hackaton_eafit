@@ -1,33 +1,40 @@
-# backend/ — Arquitectura (solo diseño)
+# Backend — diseño local del MVP
 
-**Estado: INACTIVO. No es una API ejecutable.** No hay código, servidor, dependencias ni datos.
-El MVP sigue siendo `MVP_Kenworth.html` abierto localmente y 100 % offline.
+**Estado:** API local de solo lectura, sin dependencias externas.
 
-## Reglas de esta carpeta
-1. Solo carpetas, documentación y contratos declarativos (JSON Schema / plantilla OpenAPI).
-2. Sin frameworks, `package.json`, `requirements.txt`, Dockerfile ni scripts.
-3. Sin datos sintéticos ni CSV/JSONL. Los datos viven **únicamente** en `hackaton_eafit/Kenworth_Recursos_de_Prueba/02_Datos/` (`data/synthetic/` sigue vacío hasta migrar).
-4. Sin conexiones de red, escaneos ni integraciones reales.
-5. CSV y JSONL son codificaciones alternativas del **mismo** conjunto de 324 eventos: nunca se suman.
+## Ejecutar y probar
 
-## Capas y responsabilidades
-| Carpeta | Responsabilidad | NO debe contener |
-|---|---|---|
-| `src/api/` | Entrada/salida HTTP futura: rutas, validación del formato de petición, mapeo a contratos. | Reglas de detección, acceso a archivos. |
-| `src/application/` | Casos de uso futuros (cargar fuente, evaluar eventos, listar alertas, obtener evidencia). Orquesta dominio + infraestructura. | Detalles de HTTP o de archivos. |
-| `src/domain/` | Reglas didácticas (fallos repetidos, fuera de horario, volumen, bloqueos repetidos), correlación y puntaje impacto × exposición (no CVSS). Lógica pura. | Lectura de archivos, red, frameworks. |
-| `src/infrastructure/` | Adaptadores futuros: lector CSV, lector JSONL, catálogo de fuentes, lectura de inventario/políticas/cambios. | Reglas de negocio. |
-| `src/contracts/` | Contratos compartidos: evento, alerta, evidencia, fuente de datos. Sin implementación. | Código, datos de ejemplo. |
+Desde esta carpeta:
 
-Dependencias permitidas (futuro): `api → application → domain`; `infrastructure → domain`. `domain` no depende de nadie.
+```sh
+npm test
+npm start
+```
 
-## Documentos
-- `src/contracts/README.md` — contratos iniciales.
-- `src/api/plantilla-endpoint-eventos.template.yaml` — plantilla del futuro endpoint (no ejecutable).
-- `docs/SUSTITUCION_PROCESAMIENTO_LOCAL.md` — cómo se reemplazaría el procesamiento del HTML.
-- `docs/SELECTOR_DE_FUENTE.md` — diseño de la lista desplegable de fuentes.
+El servidor escucha exclusivamente en `127.0.0.1:3001`. Prueba `http://127.0.0.1:3001/fuentes` y luego una de las URL de contenido devueltas por el catálogo. Usa únicamente el módulo HTTP estándar de Node.js; no requiere instalación de dependencias.
 
-## Confirmación de no interferencia con el MVP offline
-- El HTML no referencia `backend/`; esta carpeta no se carga ni se ejecuta.
-- No hay puertos, procesos ni archivos de arranque.
-- Verificación: ver sección «Comprobaciones» de `docs/SUSTITUCION_PROCESAMIENTO_LOCAL.md`.
+## API implementada
+
+- `GET /fuentes`: devuelve exactamente `eventos-csv` y `eventos-jsonl`, con sus etiquetas, formato y URL local.
+- `GET /fuentes/{fuente_id}/contenido`: sirve el archivo original UTF-8 como `text/csv; charset=utf-8` o `application/x-ndjson; charset=utf-8`.
+- Los métodos que no sean GET responden `405`; fuentes o rutas desconocidas responden `404`.
+- Un error de lectura responde `500` con un mensaje explícito sin incluir detalles ni rutas físicas.
+
+- El catálogo en backend asocia IDs conocidos con `data/synthetic/kenworth/events/`. No devuelve rutas físicas ni acepta una ruta del cliente.
+- El frontend conserva su adaptador para validar y normalizar el texto de un solo archivo. El motor de alertas también permanece en el frontend.
+- Las pruebas ejercitan la ubicación canónica predeterminada y verifican contenido, equivalencia de formatos, errores y allowlist.
+
+## Fuera de alcance
+
+- Procesar alertas en backend o duplicar las reglas de frontend.
+- Persistencia, autenticación, despliegue, conexiones externas, telemetría o cambios a sistemas reales.
+- Aceptar rutas físicas, nombres de archivo arbitrarios o IDs fuera de la allowlist.
+
+## Contratos de diseño
+
+- `src/contracts/fuente-datos.schema.json`: catálogo entregado a la UI, sin rutas del filesystem.
+- `src/api/plantilla-endpoint-eventos.template.yaml`: rutas y respuestas previstas; no ejecutable.
+- `docs/SELECTOR_DE_FUENTE.md`: flujo de interacción aprobado.
+- `docs/SUSTITUCION_PROCESAMIENTO_LOCAL.md`: separación entre la API de fuentes y el análisis que sigue local.
+
+El contrato público sigue documentado en `src/contracts/fuente-datos.schema.json`; los documentos de Sprint 0 describen el diseño y el flujo del selector.

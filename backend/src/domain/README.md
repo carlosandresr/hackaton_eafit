@@ -1,9 +1,5 @@
 # domain/
-**Responsabilidad futura:** lógica pura y sin dependencias. Hoy esta lógica vive en `frontend/src/features/alerts/` y en el analizador Python.
 
-Conceptos: Evento, Alerta (señal), Evidencia, Parámetros didácticos, Cambio autorizado, Activo.
-Reglas didácticas: fallos repetidos en ventana, acceso fuera de horario, volumen por revisar, bloqueos repetidos, inconsistencia R01.
-Puntaje: impacto × exposición, **no CVSS**.
+**Fuera del primer API.** La detección, correlación y puntuación continúan en `frontend/src/features/alerts/`; no se duplican en backend durante la historia del selector.
 
-Principios: una alerta no confirma un incidente; un cambio autorizado (p. ej. CH01) puede disparar señal fuera de horario y se cierra por revisión manual; fechas = hora local de Colombia, sin reinterpretar como UTC.
-Prohibido: archivos, red, frameworks, datos.
+Una migración futura de reglas requerirá una historia y autorización separadas, junto con pruebas de equivalencia. Las señales no confirman incidentes; el puntaje impacto × exposición es didáctico, no CVSS; timestamps conservan hora local de Colombia.

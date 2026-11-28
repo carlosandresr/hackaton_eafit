@@ -1,10 +1,10 @@
 # application/
-**Responsabilidad futura:** casos de uso. Cada uno hace una sola cosa y orquesta `domain/` + puertos de `infrastructure/`.
 
-Casos de uso previstos (sin implementar):
-1. `ListarFuentes` — devuelve el catálogo para la lista desplegable.
-2. `CargarEventos(fuente_id)` — obtiene eventos de **una** fuente.
-3. `EvaluarEventos(eventos, parametros)` — aplica reglas del dominio y devuelve alertas.
-4. `ObtenerEvidencia(alerta_id)` — arma la evidencia con IDs de evento y fuentes cruzadas.
+**No se implementa en Sprint 0.** Para el catálogo y la lectura local inicial, se mantendrá una orquestación mínima; esta capa solo se añade si reduce duplicación real.
 
-Prohibido: HTTP, lectura directa de archivos, reglas de detección propias.
+Casos de uso futuros posibles:
+
+1. `ListarFuentes`: prepara el catálogo para la UI.
+2. `ObtenerContenidoFuente(fuente_id)`: resuelve un ID permitido y solicita contenido al adaptador local.
+
+Evaluar eventos y generar alertas en backend quedan fuera de esta historia. El HTTP pertenece a `api/`; la lectura de archivos, a `infrastructure/`.

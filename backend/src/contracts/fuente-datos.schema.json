@@ -1,23 +1,25 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "kenworth/fuente-datos",
-  "title": "Catálogo de fuentes de eventos (alimenta la lista desplegable)",
-  "description": "Solo referencias por ruta. No copia ni incluye datos. Las dos fuentes son el MISMO conjunto de eventos: no se suman.",
+  "title": "Catálogo local de fuentes de eventos",
+  "description": "Metadatos para el selector. El backend sirve el contenido por una URL local; el catálogo nunca revela rutas del filesystem. Ambas fuentes representan el mismo conjunto de eventos y no se suman.",
   "type": "object",
   "required": ["conjunto_id", "fuentes"],
   "properties": {
     "conjunto_id": { "type": "string", "const": "eventos_normalizados" },
     "fuentes": {
       "type": "array",
-      "minItems": 1,
+      "minItems": 2,
+      "maxItems": 2,
+      "uniqueItems": true,
       "items": {
         "type": "object",
-        "required": ["fuente_id", "etiqueta", "formato", "ruta_relativa"],
+        "required": ["fuente_id", "etiqueta", "formato", "contenido_url"],
         "properties": {
           "fuente_id": { "type": "string", "enum": ["eventos-csv", "eventos-jsonl"] },
           "etiqueta": { "type": "string", "description": "Texto visible en la lista desplegable." },
           "formato": { "type": "string", "enum": ["csv", "jsonl"] },
-          "ruta_relativa": { "type": "string", "description": "Relativa a la raíz del workspace; hoy: hackaton_eafit/Kenworth_Recursos_de_Prueba/02_Datos/ (luego data/synthetic/)." }
+          "contenido_url": { "type": "string", "format": "uri-reference", "description": "Ruta HTTP local para obtener el contenido original por fuente_id." }
         }
       }
     }

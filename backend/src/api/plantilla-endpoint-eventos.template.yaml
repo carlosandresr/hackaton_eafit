@@ -1,68 +1,37 @@
-# PLANTILLA — NO EJECUTABLE. No hay servidor ni implementación.
-# Describe el endpoint futuro de eventos. Los esquemas viven en ../contracts/.
+# CONTRATO DE DISEÑO — NO EJECUTABLE. El servidor requiere aprobación e implementación
+# en un sprint posterior. Los esquemas viven en ../contracts/.
 openapi: 3.0.3
 info:
-  title: Kenworth MVP Lab — Eventos (PLANTILLA INACTIVA)
-  version: 0.0.0-plantilla
+  title: Kenworth MVP Lab — Fuentes sintéticas locales
+  version: 0.1.0-design
   description: >
-    Datos 100 % sintéticos. Una alerta es una señal para revisión humana,
-    no un incidente confirmado. El puntaje es didáctico, no CVSS.
+    API local de solo lectura para listar y servir una única fuente sintética.
+    No implementa reglas de alertas ni se conecta a servicios externos.
 paths:
   /fuentes:
     get:
-      summary: Lista las fuentes de datos disponibles (alimenta la lista desplegable)
+      summary: Lista las dos codificaciones alternativas para el selector
       responses:
         "200":
-          description: Catálogo de fuentes (mismo conjunto de eventos en distintas codificaciones)
+          description: Catálogo de fuentes disponibles sin rutas físicas
           content:
             application/json:
               schema: { $ref: "../contracts/fuente-datos.schema.json" }
-  /eventos:
+  /fuentes/{fuente_id}/contenido:
     get:
-      summary: Devuelve los eventos de UNA fuente elegida
+      summary: Sirve el contenido original de una fuente allowlisted
       parameters:
         - name: fuente_id
-          in: query
+          in: path
           required: true
           schema: { type: string, enum: [eventos-csv, eventos-jsonl] }
       responses:
         "200":
-          description: Eventos normalizados
+          description: Texto original; el formato depende de fuente_id
           content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "../contracts/evento.schema.json" }
-        "400": { description: fuente_id inválido }
-        "404": { description: fuente no encontrada }
-  /alertas:
-    post:
-      summary: Evalúa los eventos de una fuente con parámetros didácticos
-      requestBody:
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [fuente_id]
-              properties:
-                fuente_id: { type: string }
-                parametros: { type: object, description: "Umbrales; ver parametros_alertas.json" }
-      responses:
-        "200":
-          description: Alertas (señales) con su evidencia
-          content:
-            application/json:
-              schema:
-                type: array
-                items: { $ref: "../contracts/alerta.schema.json" }
-  /alertas/{alerta_id}/evidencia:
-    get:
-      summary: Evidencia rastreable de una alerta
-      parameters:
-        - { name: alerta_id, in: path, required: true, schema: { type: string } }
-      responses:
-        "200":
-          description: Evidencia
-          content:
-            application/json:
-              schema: { $ref: "../contracts/evidencia.schema.json" }
+            text/csv:
+              schema: { type: string }
+            application/x-ndjson:
+              schema: { type: string }
+        "404": { description: fuente no permitida o no encontrada }
+        "500": { description: error local de lectura, informado sin detalle de ruta física }

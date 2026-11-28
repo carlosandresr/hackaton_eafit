@@ -1,10 +1,10 @@
-"""Generador de graficos estáticos para el MVP Kenworth.
+"""Generador de gráficos estáticos para el MVP Kenworth.
 
-Usa matplotlib (offline, backend Agg, sin display ni conexion de red).
-Lee Salidas/resumen.json y Salidas/alertas.csv y produce graficos PNG.
+Usa matplotlib (offline, backend Agg, sin display ni conexión de red).
+Lee outputs/kenworth/resumen.json y outputs/kenworth/alertas.csv y produce gráficos PNG.
 
 Uso desde python/:
-    python laboratorio/graficos.py ../hackaton_eafit/Kenworth_Recursos_de_Prueba/Salidas
+    python laboratorio/graficos.py
     python laboratorio/graficos.py <directorio-salidas>
 """
 from __future__ import annotations
@@ -20,14 +20,14 @@ import matplotlib.pyplot as plt
 
 COLORS = {
     "Fuera de horario": "#e4572e",
-    "Volumen para revision": "#2e86ab",
+    "Volumen para revisión": "#2e86ab",
     "Inconsistencia de registro": "#7c3f58",
     "Fallos repetidos": "#c0392b",
 }
 
 TITLES = {
     "Fuera de horario": "Fuera de horario",
-    "Volumen para revision": "Volumen para revision",
+    "Volumen para revisión": "Volumen para revisión",
     "Inconsistencia de registro": "Inconsistencia de registro",
     "Fallos repetidos": "Fallos repetidos",
 }
@@ -55,7 +55,7 @@ def generar(salidas_dir: Path):
 
         fig, ax = plt.subplots(figsize=(7, 4.2), dpi=150)
         bars = ax.bar(labels, values, color=colors, edgecolor="#333333", linewidth=0.6)
-        ax.set_title("Alertas por tipo (didactico, no son incidentes)", fontsize=13, pad=12)
+        ax.set_title("Alertas por tipo (didáctico, no son incidentes)", fontsize=13, pad=12)
         ax.set_ylabel("Cantidad de alertas", fontsize=11)
         ax.set_xlabel("Tipo de alerta", fontsize=11)
         ax.tick_params(axis="x", rotation=12, labelsize=10)
@@ -94,7 +94,7 @@ def generar(salidas_dir: Path):
 
             fig, ax = plt.subplots(figsize=(7, 4.2), dpi=150)
             ax.plot(horas, valores, marker="o", color="#1a3a5c", linewidth=2, markersize=6)
-            ax.set_title("Alertas por hora del dia (hora local Colombia)", fontsize=13, pad=12)
+            ax.set_title("Alertas por hora del día (hora local Colombia)", fontsize=13, pad=12)
             ax.set_xlabel("Hora del dia", fontsize=11)
             ax.set_ylabel("Cantidad de alertas", fontsize=11)
             ax.set_xticks(horas)
@@ -117,11 +117,11 @@ def generar(salidas_dir: Path):
             fig.savefig(salidas_dir / "grafico_alertas_por_hora.png", bbox_inches="tight")
             plt.close(fig)
 
-    print(f"Graficos PNG generados en {salidas_dir}")
+    print(f"Gráficos PNG generados en {salidas_dir}")
 
 
 if __name__ == "__main__":
     salidas = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(
         __file__
-    ).resolve().parents[2] / "hackaton_eafit" / "Kenworth_Recursos_de_Prueba" / "Salidas"
+    ).resolve().parents[2] / "outputs" / "kenworth"
     generar(salidas)

@@ -1,8 +1,10 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 
 const scenario = window.KenworthScenario;
 const adapter = window.KenworthDataAdapter;
 const alertEngine = window.KenworthAlertEngine;
+const sourceApi = window.KenworthSourceApi;
+const sectionAccess = window.KenworthSectionAccess;
 const context = {
   INV: scenario.assets,
   POL: scenario.policies,
@@ -12,11 +14,12 @@ const context = {
 };
 
 const SECTIONS = [
-  { id: 'alerts', name: 'Alertas', number: '01', description: 'Señales y evidencia' },
-  { id: 'frequency', name: 'Frecuencia', number: '02', description: 'Patrones agregados' },
-  { id: 'hardening', name: 'Hardening', number: '03', description: 'Mejoras propuestas' },
-  { id: 'tests', name: 'Pruebas', number: '04', description: 'Casos controlados' },
-  { id: 'limits', name: 'Límites', number: '05', description: 'Alcance del MVP' }
+  { id: 'alerts', name: 'Alertas' },
+  { id: 'frequency', name: 'Frecuencia' },
+  { id: 'hardening', name: 'Hardening' },
+  { id: 'tests', name: 'Pruebas' },
+  { id: 'limits', name: 'Límites' },
+  { id: 'report', name: 'Gráficos y reporte' }
 ];
 
 function assetName(ip) {
@@ -26,15 +29,6 @@ function assetName(ip) {
 
 function formatTime(value) {
   return String(value || '').replace('T', ' ');
-}
-
-function fileToText(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(String(reader.result || ''));
-    reader.onerror = () => reject(new Error('No se pudo leer el archivo seleccionado.'));
-    reader.readAsText(file, 'utf-8');
-  });
 }
 
 function Card({ children, className = '' }) {
@@ -141,9 +135,9 @@ function AlertCard({ item, index }) {
   );
 }
 
-function AlertsView({ events, sourceName, parameters, onParameterChange, onLoad, error }) {
-  const inputRef = useRef(null);
-  const [dragging, setDragging] = useState(false);
+function AlertsView({ events, sourceName, parameters, onParameterChange, onLoadSource, error, sources, catalogLoading, catalogError }) {
+  const [selectedSourceId, setSelectedSourceId] = useState('');
+  const [loadingSource, setLoadingSource] = useState(false);
   const [filter, setFilter] = useState('Todas');
   const signals = useMemo(
     () => events.length ? alertEngine.detectSignals(events, parameters) : [],
@@ -156,24 +150,21 @@ function AlertsView({ events, sourceName, parameters, onParameterChange, onLoad,
   const visibleCases = filter === 'Todas' ? cases : cases.filter((item) => item.pr === filter);
   const escalationCount = cases.filter((item) => item.disp.startsWith('Escalar')).length;
 
-  async function handleFile(file) {
-    if (!file) return;
-    try {
-      const contents = await fileToText(file);
-      onLoad(adapter.parseFile(file.name, contents), file.name);
-    } catch (loadError) {
-      onLoad(null, '', loadError.message);
+  useEffect(() => {
+    if (!sources.some((source) => source.fuente_id === selectedSourceId)) {
+      setSelectedSourceId(sources[0]?.fuente_id || '');
     }
-  }
+  }, [sources, selectedSourceId]);
 
-  function onDrop(event) {
-    event.preventDefault();
-    setDragging(false);
-    if (event.dataTransfer.files.length !== 1) {
-      onLoad(null, '', 'Arrastre un solo archivo. CSV y JSONL son formatos alternativos y no se cargan juntos.');
-      return;
+  async function loadSelectedSource() {
+    const source = sources.find((item) => item.fuente_id === selectedSourceId);
+    if (!source) return;
+    setLoadingSource(true);
+    try {
+      await onLoadSource(source);
+    } finally {
+      setLoadingSource(false);
     }
-    handleFile(event.dataTransfer.files[0]);
   }
 
   return (
@@ -184,46 +175,49 @@ function AlertsView({ events, sourceName, parameters, onParameterChange, onLoad,
         description="Cada señal conserva su evidencia y requiere revisión humana."
         action={<span className="local-chip"><span className="pulse-dot" /> Procesamiento local</span>}
       />
-      <div
-        className={`upload-zone ${dragging ? 'is-dragging' : ''}`}
-        onDragEnter={(event) => { event.preventDefault(); setDragging(true); }}
-        onDragOver={(event) => event.preventDefault()}
-        onDragLeave={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setDragging(false); }}
-        onDrop={onDrop}
-      >
-        <input
-          ref={inputRef}
-          className="visually-hidden"
-          type="file"
-          accept=".csv,.jsonl"
-          onChange={(event) => {
-            handleFile(event.target.files?.[0]);
-            event.target.value = '';
-          }}
-        />
+      <div className="upload-zone source-loader">
         <div className="upload-icon" aria-hidden="true">↥</div>
         <div className="upload-copy">
-          <strong>Inicia el análisis del laboratorio</strong>
-          <span>Selecciona un archivo de eventos; no se envía fuera de este equipo.</span>
-          <small>eventos_normalizados.csv o eventos_normalizados.jsonl · carpeta 02_Datos</small>
+          <strong>Fuente de eventos</strong>
+          <span>Selecciona una opción del catálogo local y carga una sola fuente.</span>
+          <small>{catalogLoading ? 'Consultando catálogo…' : 'Servicio local de fuentes · UTF-8'}</small>
         </div>
-        <button className="button button-primary" type="button" onClick={() => inputRef.current?.click()}>
-          Seleccionar archivo
+        <label className="source-select">
+          <span className="visually-hidden">Fuente disponible</span>
+          <select
+            value={selectedSourceId}
+            disabled={catalogLoading || loadingSource || sources.length === 0}
+            onChange={(event) => setSelectedSourceId(event.target.value)}
+          >
+            <option value="" disabled>{sources.length ? 'Selecciona una fuente' : 'Sin fuentes disponibles'}</option>
+            {sources.map((source) => (
+              <option key={source.fuente_id} value={source.fuente_id}>
+                {source.etiqueta} · {source.formato.toUpperCase()}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          className="button button-primary"
+          type="button"
+          disabled={!selectedSourceId || loadingSource || catalogLoading}
+          onClick={loadSelectedSource}
+        >
+          {loadingSource ? 'Cargando…' : 'Cargar fuente'}
         </button>
       </div>
-      {error && <div className="error-banner" role="alert">{error}</div>}
+      {(catalogError || error) && <div className="error-banner" role="alert">{catalogError || error}</div>}
       {sourceName && (
         <div className="loaded-file">
           <span className="file-mark">✓</span>
           <span><strong>{sourceName}</strong><small>{events.length} eventos validados · dataset sintético</small></span>
-          <button type="button" className="text-button" onClick={() => inputRef.current?.click()}>Cambiar</button>
         </div>
       )}
 
       {events.length ? (
         <>
           <div className="stats-grid">
-            <StatCard label="Eventos procesados" value={events.length} note="Un solo archivo activo" accent="stat-cyan" />
+            <StatCard label="Eventos procesados" value={events.length} note="Una sola fuente activa" accent="stat-cyan" />
             <StatCard label="Señales detectadas" value={signals.length} note="6 de referencia + regla de bloqueos" accent="stat-blue" />
             <StatCard label="Casos correlacionados" value={cases.length} note="Eventos relacionados agrupados" accent="stat-violet" />
             <StatCard label="Revisión prioritaria" value={escalationCount} note="Requieren contexto humano" accent="stat-amber" />
@@ -272,7 +266,7 @@ function AlertsView({ events, sourceName, parameters, onParameterChange, onLoad,
           <p className="eyebrow">LABORATORIO LISTO</p>
           <h2>Carga una muestra para comenzar</h2>
           <p>El MVP analiza exclusivamente datos sintéticos seleccionados localmente.</p>
-          <div className="empty-facts"><span>CSV + JSONL</span><span>Sin conexión a dispositivos</span><span>Revisión humana</span></div>
+          <div className="empty-facts"><span>CSV o JSONL (una fuente)</span><span>Sin conexión a dispositivos</span><span>Revisión humana</span></div>
         </div>
       )}
     </>
@@ -329,7 +323,7 @@ function FrequencyView({ events }) {
             </div>
           </Card>
         </>
-      ) : <EmptyPrompt text="Carga un archivo en Alertas para explorar la frecuencia." />}
+      ) : <EmptyPrompt text="Carga una fuente en Alertas para explorar la frecuencia." />}
     </>
   );
 }
@@ -373,15 +367,19 @@ function HardeningView() {
   );
 }
 
-function TestsView({ parameters }) {
+function TestsView({ parameters, hasLoadedDataset }) {
   const [results, setResults] = useState(null);
-  const run = () => setResults(window.KenworthScenarioTests.run(parameters, context));
+  const canRunTests = sectionAccess.canAccessSection('tests', hasLoadedDataset);
+  const run = () => {
+    if (!canRunTests) return;
+    setResults(window.KenworthScenarioTests.run(parameters, context));
+  };
   return (
     <>
       <SectionTitle eyebrow="VERIFICACIÓN DEL EJERCICIO / 04" title="Pruebas controladas" description="Pruebas locales de umbrales y contexto; no validan sistemas reales ni detectan todos los riesgos." />
       <Card className="test-intro">
         <div><p className="eyebrow">CONJUNTO DE PRUEBAS DEL MVP</p><h2>Comprobar límites conocidos</h2><p>Ejecuta casos sintéticos con los parámetros actuales, incluido el cambio autorizado CH01.</p></div>
-        <button className="button button-primary" type="button" onClick={run}>Ejecutar pruebas</button>
+        <button className="button button-primary" type="button" disabled={!canRunTests} onClick={run}>Ejecutar pruebas</button>
       </Card>
       {results && (
         <Card className="data-panel">
@@ -416,27 +414,170 @@ function LimitsView() {
   );
 }
 
+function ReportView() {
+  return (
+    <>
+      <SectionTitle eyebrow="GRÁFICOS Y REPORTE / 06" title="Gráficos y reporte" description="Vista de presentación generada con Python a partir del mismo dataset sintético. No modifica alertas ni datos." />
+      <Card className="limits-banner">
+        <span className="limits-icon">i</span>
+        <div>
+          <strong>Salida estatica generada fuera del navegador.</strong>
+          <p>Los graficos y el reporte se producen con los scripts de Python en python/laboratorio/. Esta pestaña solo los muestra; no ejecuta procesos ni se conecta a red.</p>
+        </div>
+      </Card>
+      <Card className="data-panel">
+        <div className="panel-heading">
+          <div><p className="eyebrow">COMO GENERAR</p><h2>Pasos locales</h2></div>
+          <span className="muted">Ejecutar desde python/</span>
+        </div>
+        <ol>
+          <li><code>pip install -r requirements.txt</code></li>
+          <li><code>python laboratorio/analizador.py</code></li>
+          <li><code>python laboratorio/graficos.py</code></li>
+          <li><code>python laboratorio/reporte.py</code></li>
+        </ol>
+        <p className="footnote">Después de regenerar, copia el contenido de outputs/kenworth/ a frontend/public/graficos/ para que Vite lo sirva.</p>
+      </Card>
+      <div className="report-actions">
+        <a className="button button-primary" href="/graficos/reporte.html" target="_blank" rel="noreferrer">
+          Abrir reporte HTML
+        </a>
+      </div>
+      <div className="report-preview-grid">
+        <Card className="data-panel">
+          <div className="panel-heading">
+            <div><p className="eyebrow">GRAFICO</p><h2>Alertas por tipo</h2></div>
+          </div>
+          <img src="/graficos/grafico_alertas_por_tipo.png" alt="Grafico de alertas por tipo" loading="lazy" />
+        </Card>
+        <Card className="data-panel">
+          <div className="panel-heading">
+            <div><p className="eyebrow">GRAFICO</p><h2>Alertas por hora</h2></div>
+          </div>
+          <img src="/graficos/grafico_alertas_por_hora.png" alt="Grafico de alertas por hora" loading="lazy" />
+        </Card>
+      </div>
+    </>
+  );
+}
+
 function EmptyPrompt({ text }) {
   return <div className="empty-state compact-empty"><span className="empty-orbit">◎</span><p>{text}</p></div>;
 }
 
+function Sidebar({
+  visibleSections,
+  activeSection,
+  hasLoadedDataset,
+  events,
+  sidebarVisible,
+  onToggle,
+  onSelectSection
+}) {
+  return (
+    <>
+      <aside className="sidebar" id="workspace-sidebar">
+        <div className="sidebar-heading">
+          <span className="eyebrow">ESPACIO DE TRABAJO</span>
+          <div className="sidebar-title-row">
+            <span className="workspace-name">Laboratorio sintético</span>
+            <button
+              className="sidebar-toggle"
+              type="button"
+              aria-label="Ocultar barra lateral"
+              aria-controls="workspace-sidebar"
+              aria-expanded="true"
+              title="Ocultar barra lateral"
+              onClick={() => onToggle(false)}
+            >
+              <span className="sidebar-toggle-icon" aria-hidden="true">‹</span>
+            </button>
+          </div>
+        </div>
+        <nav className="side-nav" aria-label="Secciones del MVP">
+          {visibleSections.map((section) => (
+            <button
+              type="button"
+              key={section.id}
+              className={`nav-item ${activeSection === section.id ? 'nav-active' : ''}`}
+              onClick={() => {
+                if (!sectionAccess.canAccessSection(section.id, hasLoadedDataset)) return;
+                onSelectSection(section.id);
+              }}
+            >
+              <span className="nav-label"><strong>{section.name}</strong></span>
+            </button>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="data-status"><span className={events.length ? 'status-led led-ready' : 'status-led'} /><span><strong>{events.length ? 'Dataset cargado' : 'Esperando fuente'}</strong><small>{events.length ? `${events.length} eventos activos` : 'Sin datos en memoria'}</small></span></div>
+          <div className="side-note"><span className="shield-mark">◇</span><span>Solo datos de prueba.<br />Sin conexiones externas.</span></div>
+        </div>
+      </aside>
+      {!sidebarVisible && (
+        <button
+          className="sidebar-toggle sidebar-toggle-floating"
+          type="button"
+          aria-label="Mostrar barra lateral"
+          aria-controls="workspace-sidebar"
+          aria-expanded="false"
+          title="Mostrar barra lateral"
+          onClick={() => onToggle(true)}
+        >
+          <span className="sidebar-toggle-icon" aria-hidden="true">›</span>
+        </button>
+      )}
+    </>
+  );
+}
+
 export default function App() {
   const [activeSection, setActiveSection] = useState('alerts');
+  const [sidebarVisible, setSidebarVisible] = useState(true);
   const [events, setEvents] = useState([]);
   const [sourceName, setSourceName] = useState('');
   const [error, setError] = useState('');
+  const [sources, setSources] = useState([]);
+  const [catalogLoading, setCatalogLoading] = useState(true);
+  const [catalogError, setCatalogError] = useState('');
   const [parameters, setParameters] = useState(scenario.parameters);
   const [dataRevision, setDataRevision] = useState(0);
 
-  function handleLoad(parsedEvents, filename, loadError = '') {
-    if (loadError || !parsedEvents) {
-      setError(loadError || 'No se pudo procesar el archivo.');
-      return;
-    }
-    setEvents(parsedEvents);
-    setSourceName(filename);
+  useEffect(() => {
+    let active = true;
+    sourceApi.fetchCatalog()
+      .then((catalog) => {
+        if (!active) return;
+        setSources(catalog.fuentes);
+        setCatalogError('');
+      })
+      .catch((catalogError) => {
+        if (!active) return;
+        setSources([]);
+        setCatalogError(catalogError.message);
+      })
+      .finally(() => {
+        if (active) setCatalogLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
+  async function handleLoadSource(source) {
     setError('');
-    setDataRevision((revision) => revision + 1);
+    setEvents([]);
+    setSourceName('');
+    try {
+      const text = await sourceApi.fetchSourceContent(source);
+      const parsedEvents = adapter.parseFile(source.fuente_id + '.' + source.formato, text);
+      if (!parsedEvents.length) throw new Error('La fuente no contiene eventos válidos.');
+      setEvents(parsedEvents);
+      setSourceName(source.etiqueta);
+      setDataRevision((revision) => revision + 1);
+    } catch (loadError) {
+      setEvents([]);
+      setSourceName('');
+      setError(loadError.message || 'No se pudo cargar la fuente seleccionada.');
+    }
   }
 
   function updateParameter(key, value) {
@@ -444,9 +585,25 @@ export default function App() {
   }
 
   const currentSection = SECTIONS.find((section) => section.id === activeSection);
+  const hasLoadedDataset = events.length > 0 && Boolean(sourceName);
+  const visibleSections = sectionAccess.visibleSections(SECTIONS, hasLoadedDataset);
+
+  useEffect(() => {
+    if (!sectionAccess.canAccessSection(activeSection, hasLoadedDataset)) {
+      setActiveSection('alerts');
+    }
+  }, [activeSection, hasLoadedDataset]);
 
   return (
     <div className="app-shell">
+      <div className="bg-3d" aria-hidden="true">
+        <span className="shape shape-line s1"></span>
+        <span className="shape shape-line s2"></span>
+        <span className="shape shape-ring s3"></span>
+        <span className="shape shape-ring s4"></span>
+        <span className="shape shape-dot s5"></span>
+        <span className="shape shape-dot s6"></span>
+      </div>
       <header className="topbar">
         <div className="brand-lockup">
           <div className="brand-mark">K<span>+</span></div>
@@ -458,32 +615,20 @@ export default function App() {
         </div>
       </header>
 
-      <div className="workspace">
-        <aside className="sidebar">
-          <div className="sidebar-heading"><span className="eyebrow">ESPACIO DE TRABAJO</span><span className="workspace-name">Laboratorio sintético</span></div>
-          <nav className="side-nav" aria-label="Secciones del MVP">
-            {SECTIONS.map((section) => (
-              <button
-                type="button"
-                key={section.id}
-                className={`nav-item ${activeSection === section.id ? 'nav-active' : ''}`}
-                onClick={() => setActiveSection(section.id)}
-              >
-                <span className="nav-number">{section.number}</span>
-                <span className="nav-label"><strong>{section.name}</strong><small>{section.description}</small></span>
-                <span className="nav-arrow" aria-hidden="true">›</span>
-              </button>
-            ))}
-          </nav>
-          <div className="sidebar-bottom">
-            <div className="data-status"><span className={events.length ? 'status-led led-ready' : 'status-led'} /><span><strong>{events.length ? 'Dataset cargado' : 'Esperando archivo'}</strong><small>{events.length ? `${events.length} eventos activos` : 'Sin datos en memoria'}</small></span></div>
-            <div className="side-note"><span className="shield-mark">◇</span><span>Solo datos de prueba.<br />Sin conexiones externas.</span></div>
-          </div>
-        </aside>
+      <div className={sidebarVisible ? 'workspace' : 'workspace sidebar-hidden'}>
+        <Sidebar
+          visibleSections={visibleSections}
+          activeSection={activeSection}
+          hasLoadedDataset={hasLoadedDataset}
+          events={events}
+          sidebarVisible={sidebarVisible}
+          onToggle={setSidebarVisible}
+          onSelectSection={setActiveSection}
+        />
 
         <main className="main-content">
           <div className="content-topline">
-            <div><span>KENWORTH LAB</span><b>/</b><span>{currentSection?.name.toUpperCase()}</span></div>
+            <div className="content-breadcrumb"><span>KENWORTH LAB</span><b>/</b><span>{currentSection?.name.toUpperCase()}</span></div>
             <div className="sync-indicator"><span className="pulse-dot" /> {events.length ? 'ANÁLISIS ACTUALIZADO' : 'LISTO PARA ANALIZAR'}</div>
           </div>
           <div className="page-content" key={activeSection}>
@@ -493,14 +638,20 @@ export default function App() {
                 sourceName={sourceName}
                 parameters={parameters}
                 onParameterChange={updateParameter}
-                onLoad={handleLoad}
+                onLoadSource={handleLoadSource}
                 error={error}
+                sources={sources}
+                catalogLoading={catalogLoading}
+                catalogError={catalogError}
               />
             )}
             {activeSection === 'frequency' && <FrequencyView events={events} key={`frequency-${dataRevision}`} />}
-            {activeSection === 'hardening' && <HardeningView />}
-            {activeSection === 'tests' && <TestsView parameters={parameters} />}
+            {activeSection === 'hardening' && sectionAccess.canAccessSection(activeSection, hasLoadedDataset) && <HardeningView />}
+            {activeSection === 'tests' && sectionAccess.canAccessSection(activeSection, hasLoadedDataset) && (
+              <TestsView parameters={parameters} hasLoadedDataset={hasLoadedDataset} />
+            )}
             {activeSection === 'limits' && <LimitsView />}
+            {activeSection === 'report' && <ReportView />}
           </div>
           <footer className="app-footer"><span>KENWORTH MVP · LABORATORIO ACADÉMICO OFFLINE</span><span>SEÑALES ≠ INCIDENTES · PUNTAJE ≠ CVSS</span></footer>
         </main>

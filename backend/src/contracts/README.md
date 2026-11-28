@@ -6,6 +6,6 @@ Son JSON Schema (declarativos). No contienen datos ni código.
 | `evento.schema.json` | Un evento normalizado (12 columnas de `eventos_normalizados.csv`). |
 | `alerta.schema.json` | Una señal para revisión; nunca un incidente confirmado. |
 | `evidencia.schema.json` | Evidencia rastreable: IDs de evento + fuentes de corroboración. |
-| `fuente-datos.schema.json` | Catálogo de fuentes para la lista desplegable (CSV/JSONL, mismo conjunto). |
+| `fuente-datos.schema.json` | Catálogo público del selector: dos IDs, etiquetas, formato y URL local de contenido; no incluye rutas físicas. |
 
-Regla: cambiar un contrato exige actualizar HTML, analizador y esta documentación juntos.
+Regla: cambiar el catálogo exige actualizar el frontend React, la API y esta documentación juntos. CSV y JSONL son formatos alternativos del mismo conjunto.
